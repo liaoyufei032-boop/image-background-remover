@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Background Remover</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .subtitle {
+            color: #888;
+            margin-bottom: 40px;
+            font-size: 0.95rem;
+        }
+        .container {
+            display: flex;
+            gap: 40px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 1000px;
+            width: 100%;
+        }
+        .panel {
+            flex: 1;
+            min-width: 300px;
+            max-width: 450px;
+        }
+        .drop-zone {
+            border: 2px dashed #667eea;
+            border-radius: 16px;
+            padding: 60px 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #16213e;
+            min-height: 320px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #764ba2;
+            background: #1f2b4d;
+        }
+        .drop-zone-icon {
+            font-size: 3rem;
+            margin-bottom: 16px;
+        }
+        .drop-zone p {
+            color: #aaa;
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+        .drop-zone .browse {
+            color: #667eea;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+        #preview {
+            display: none;
+            width: 100%;
+            border-radius: 12px;
+            max-height: 320px;
+            object-fit: contain;
+            background: #0f0f23;
+        }
+        .result-panel {
+            border: 2px solid #764ba2;
+            border-radius: 16px;
+            padding: 20px;
+            background: #16213e;
+            min-height: 320px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .result-panel.has-result {
+            border-color: #667eea;
+        }
+        #resultPreview {
+            display: none;
+            width: 100%;
+            border-radius: 12px;
+            max-height: 320px;
+            object-fit: contain;
+            background: #0f0f23;
+        }
+        .result-placeholder {
+            text-align: center;
+            color: #555;
+        }
+        .result-placeholder-icon {
+            font-size: 3rem;
+            margin-bottom: 12px;
+        }
+        .btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            border: none;
+            padding: 12px 32px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-top: 16px;
+            transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.85; }
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .btn-download {
+            background: linear-gradient(135deg, #11998e, #38ef7d);
+            text-decoration: none;
+            display: inline-block;
+            margin-top: 12px;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            color: #667eea;
+        }
+        .loading-spinner {
+            font-size: 2rem;
+            animation: spin 1s linear infinite;
+            margin-bottom: 8px;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .error-msg {
+            display: none;
+            color: #ff6b6b;
+            margin-top: 12px;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        .github-link {
+            margin-top: 40px;
+            color: #555;
+            font-size: 0.85rem;
+        }
+        .github-link a {
+            color: #667eea;
+            text-decoration: none;
+        }
+        input[type="file"] {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>🪄 Image Background Remover</h1>
+    <p class="subtitle">移除图片背景 · Remove Image Background</p>
+
+    <div class="container">
+        <div class="panel">
+            <input type="file" id="fileInput" accept="image/*">
+            <div class="drop-zone" id="dropZone">
+                <div class="drop-zone-icon">📤</div>
+                <p>拖拽图片到这里<br>或 <span class="browse">浏览文件</span></p>
+                <p style="margin-top:8px;font-size:0.8rem;color:#666">支持 JPG, PNG, WebP</p>
+            </div>
+            <img id="preview" alt="Preview">
+            <button class="btn" id="removeBtn" style="display:none;width:100%;margin-top:16px;">✨ 移除背景</button>
+            <div class="loading" id="loading">
+                <div class="loading-spinner">⏳</div>
+                <p>处理中...</p>
+            </div>
+            <div class="error-msg" id="errorMsg"></div>
+        </div>
+
+        <div class="panel result-panel" id="resultPanel">
+            <div class="result-placeholder" id="resultPlaceholder">
+                <div class="result-placeholder-icon">🎨</div>
+                <p>处理结果</p>
+            </div>
+            <img id="resultPreview" alt="Result">
+            <button class="btn btn-download" id="downloadBtn" style="display:none;">💾 下载 PNG</button>
+        </div>
+    </div>
+
+    <div class="github-link">
+        <a href="https://github.com/liaoyufei032-boop/image-background-remover" target="_blank">
+            View on GitHub
+        </a>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const preview = document.getElementById('preview');
+        const removeBtn = document.getElementById('removeBtn');
+        const loading = document.getElementById('loading');
+        const errorMsg = document.getElementById('errorMsg');
+        const resultPanel = document.getElementById('resultPanel');
+        const resultPreview = document.getElementById('resultPreview');
+        const resultPlaceholder = document.getElementById('resultPlaceholder');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        let selectedFile = null;
+        let resultDataUrl = null;
+
+        // Drag & drop
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', e => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                handleFile(file);
+            }
+        });
+
+        fileInput.addEventListener('change', e => {
+            if (e.target.files[0]) handleFile(e.target.files[0]);
+        });
+
+        document.querySelector('.browse').addEventListener('click', e => {
+            e.stopPropagation();
+            fileInput.click();
+        });
+
+        function handleFile(file) {
+            selectedFile = file;
+            const reader = new FileReader();
+            reader.onload = e => {
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+                dropZone.style.display = 'none';
+                removeBtn.style.display = 'block';
+                removeBtn.disabled = false;
+                errorMsg.style.display = 'none';
+                // Reset result
+                resultPreview.style.display = 'none';
+                resultPlaceholder.style.display = 'block';
+                downloadBtn.style.display = 'none';
+                resultPanel.classList.remove('has-result');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        removeBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+            removeBtn.disabled = true;
+            loading.style.display = 'block';
+            errorMsg.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('image', selectedFile);
+
+            try {
+                const resp = await fetch('/remove-bg', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    resultDataUrl = data.image;
+                    resultPreview.src = data.image;
+                    resultPreview.style.display = 'block';
+                    resultPlaceholder.style.display = 'none';
+                    downloadBtn.style.display = 'inline-block';
+                    resultPanel.classList.add('has-result');
+                } else {
+                    showError(data.error || '处理失败');
+                }
+            } catch (err) {
+                showError('网络错误，请重试');
+            } finally {
+                loading.style.display = 'none';
+                removeBtn.disabled = false;
+            }
+        });
+
+        downloadBtn.addEventListener('click', () => {
+            if (!resultDataUrl) return;
+            const a = document.createElement('a');
+            a.href = resultDataUrl;
+            a.download = 'removed-bg.png';
+            a.click();
+        });
+
+        function showError(msg) {
+            errorMsg.textContent = msg;
+            errorMsg.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
